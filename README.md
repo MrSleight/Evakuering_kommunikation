@@ -6,24 +6,30 @@ The project is designed to keep the ESP32 mesh operational independently of the 
 
 ## Features
 
-- Automatic mesh formation using PainlessMesh.
-- Communication between ESP32 nodes across multiple mesh hops.
-- Gateway discovery through periodic mesh announcements.
-- Routing of telemetry from mesh nodes to a USB-connected gateway.
-- Forwarding of telemetry to a Python server over USB serial.
-- JSON-based communication between ESP32 firmware and Python.
-- USB heartbeat for detecting Python server connection and disconnection.
-- Sensor message handling with pending-message tracking and delivery acknowledgements.
-- Local sensor value updates with revision tracking.
-- Dijkstra routing module merged into the project for shortest-path calculations.
-- Flash optimization using compiler and linker settings.
-- Mesh operation continues when the Python server is unavailable.
+-Automatic mesh formation using PainlessMesh.
+-Communication between ESP32 nodes across multiple mesh hops.
+-Gateway discovery through periodic mesh announcements.
+-Routing of telemetry from mesh nodes to a USB-connected gateway.
+-Forwarding of telemetry to a Python server over USB serial.
+-JSON-based communication between ESP32 firmware and Python.
+-USB heartbeat for detecting Python server connection and disconnection.
+-Sensor message handling with pending-message tracking and delivery acknowledgements.
+-VL53L1X-based people counting using two alternating measurement zones.
+-mmWave presence detection through a dedicated UART sensor module.
+-Shared hardware I2C bus for the VL53L1X sensor and display.
+-Local sensor value updates with revision tracking.
+-Dijkstra routing module merged into the project for shortest-path calculations.
+-Flash optimization using compiler and linker settings.
+-Mesh operation continues when the Python server is unavailable.
 
 ## Hardware
 
-- ESP32 development boards (tested with ESP32 Dev Module).
-- USB cables for programming and connecting the gateway to a computer.
-- At least two ESP32 boards; three are recommended for testing multi-hop communication.
+-ESP32 development boards (tested with ESP32 Dev Module).
+-USB cables for programming and connecting the gateway to a computer.
+-At least two ESP32 boards; three are recommended for testing multi-hop communication.
+-VL53L1X time-of-flight distance sensor for the people counter.
+-mmWave presence sensor connected through a hardware UART.
+-I2C display, if fitted.
 
 ## Software requirements
 
@@ -53,6 +59,15 @@ Painfull_project/
 │
 ├── src/
 │   ├── main.cpp
+│   ├── people_counter/
+│   │   ├── PeopleCounter.h
+│   │   └── PeopleCounter.cpp
+│   ├── mmwave_sensor/
+│   │   ├── mmwave_sensor.h
+│   │   └── mmwave_sensor.cpp
+│   ├── Display/
+│   │   ├── DisplayManager.h
+│   │   └── DisplayManager.cpp
 │   │
 │   ├── mesh/
 │   │   ├── MeshManager.h
@@ -139,6 +154,54 @@ platformio.ini
 All ESP32 nodes must use compatible mesh settings, including the same mesh name, password and Wi-Fi channel.
 
 ## Architecture
+
+## PeopleCounter
+The PeopleCounter module uses a VL53L1X time-of-flight sensor to detect people passing through two measurement zones. The module alternates between two regions of interest (ROI):
+- Zone A ROI centre: 167.
+- Zone B ROI centre: 231.
+- Distance mode: VL53L1X::Short.
+- ROI size: 8 × 16.
+- Measurement timing budget: 20000 µs.
+- Zone A threshold: 890 mm.
+- Zone B threshold: 880 mm.
+- Hysteresis: 100 mm.
+- Maximum measurement age: 1000 ms.
+Measurements are started as single-shot readings and checked asynchronously with dataReady(), allowing the main loop to continue servicing other modules. Invalid range measurements are ignored.
+
+The two zones are combined into four detection states: Clear, AOnly, BOnly and Both. A passage is counted when the state sequence is AOnly → Both → BOnly (entry) or BOnly → Both → AOnly (exit). The people count cannot fall below zero. If readings from either zone become too old while a passage is being evaluated, the pending sequence is discarded.
+
+The public interface is:
+void initPeopleCounter();
+void updatePeopleCounter();
+int getPeopleCount();
+Call initPeopleCounter() once during startup, updatePeopleCounter() regularly from loop(), and getPeopleCount() to read the current count.
+
+## MmWaveSensor
+The MmWaveSensor module encapsulates the mmWave presence sensor and its UART communication. The application creates the sensor object using the selected hardware serial interface:
+MmWaveSensor waveSensor(Serial2);
+Initialize it once during startup:
+waveSensor.begin();
+Call its update method regularly from loop():
+waveSensor.update();
+A presence value should only be consumed when the module reports a valid signal:
+if (waveSensor.hasValidSignal())
+{
+    updateSensorA(waveSensor.isHumanPresent());
+}
+The module is responsible for sensor communication and signal validity. The application uses the presence result without duplicating the sensor protocol.
+Sensor mapping
+The two physical sensors feed the existing logical sensor channels:
+Message type	Source	Value
+SENSOR_A	mmWave presence sensor	Boolean presence state
+SENSOR_B	VL53L1X people counter	Integer people count
+
+
+The application passes the current people count to the message layer using getPeopleCount(). Sensor modules handle acquisition and detection; the messaging module remains responsible for transporting sensor updates.
+I2C bus
+The VL53L1X and an I2C display can share the ESP32 hardware I2C bus when their addresses do not conflict. With SDA on GPIO 21 and SCL on GPIO 22, initialize the bus once before initializing the peripherals:
+Wire.begin(21, 22);
+Wire.setClock(100000);
+Do not initialize the same hardware bus separately inside each peripheral module. The display and VL53L1X module should use the already initialized Wire bus.
 
 ### MeshManager
 
