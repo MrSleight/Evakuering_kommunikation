@@ -6,6 +6,51 @@ import time
 PORT = "COM3"
 BAUD = 115200
 
+# Senaste värdet för varje nod och sensor.
+# Nyckel: (nodeId, sensorId)
+sensor_values = {}
+
+
+def handle_sensor_update(payload, sender=None):
+    # Gatewayen kan leverera payload som JSON-sträng
+    # eller som ett redan avkodat objekt.
+    if isinstance(payload, str):
+        try:
+            data = json.loads(payload)
+        except json.JSONDecodeError:
+            print("[ERROR] Invalid sensor JSON:", payload)
+            return
+
+    elif isinstance(payload, dict):
+        data = payload
+
+    else:
+        print("[ERROR] Unsupported payload:", payload)
+        return
+
+    if data.get("type") != "SENSOR_UPDATE":
+        print("[UNKNOWN MESSAGE]", data)
+        return
+
+    node_id = data.get("nodeId", sender)
+    sensor_id = data.get("sensorId")
+
+    if node_id is None or sensor_id is None or "value" not in data:
+        print("[ERROR] Missing sensor fields:", data)
+        return
+
+    key = (str(node_id), str(sensor_id))
+    value = data["value"]
+
+    sensor_values[key] = value
+
+    print("[SENSOR UPDATE]")
+    print("Node ID:", node_id)
+    print("Sensor ID:", sensor_id)
+    print("Value:", value)
+    print("-------------------------")
+
+
 def main():
     ser = serial.Serial(PORT, BAUD, timeout=0.2)
     print("Python server connected")
@@ -31,22 +76,17 @@ def main():
             if not line:
                 continue
 
-            # Försök tolka raden som JSON
             try:
                 event = json.loads(line)
             except json.JSONDecodeError:
                 print("[ESP32 LOG]", line)
                 continue
 
-            # Ta emot mesh-data från gatewayen
             if event.get("event") == "server_data":
                 sender = event.get("from")
                 payload = event.get("payload")
 
-                print("[SERVER DATA]")
-                print("Node:", sender)
-                print("Data:", payload)
-                print("-------------------------")
+                handle_sensor_update(payload, sender)
 
             else:
                 print("[ESP32 JSON]", event)

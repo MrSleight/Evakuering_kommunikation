@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 #include <cstring>
 #include "people_counter/PeopleCounter.h"
-
+#include <Wire.h> 
 #include "Display/DisplayManager.h"
 #include "mmwave_sensor/mmwave_sensor.h"
 #include "mesh/MeshManager.h"
@@ -11,7 +11,6 @@
 #include "gateway/GatewayManager.h"
 #include "messaging/MessageManager.h"
 #include "dijkstra/DijkstraManager.h"
-#include "Config.h"
 
 #define DEBOUNCE_MS 1000
 
@@ -71,6 +70,11 @@ void setup()
 
     pinMode(GPIO_NUM_32, INPUT_PULLDOWN);
 
+    //Initiera I2C EN gång
+    Wire.begin(21, 22);
+    Wire.setClock(100000);
+
+    
     beginMessageManager();
     beginSerialManager();
 
@@ -87,8 +91,12 @@ void setup()
     beginGatewayManager();
 
     waveSensor.begin();
+
     displayInitialize();
+    displayShowNodeId(mesh.getNodeId());
+
     initPeopleCounter();
+    
 
     Serial.printf("[MESH READY] Node ID: %u\n", mesh.getNodeId());
 }
@@ -106,6 +114,17 @@ void loop()
 
     updateGatewayManager();
     updateMessageManager();
+    static bool displayActivated = false;
+
+    if (isSystemActivated() && !displayActivated)
+    {
+        displayActivated = true;
+
+        displaySetNodeNumber(mesh.getNodeId());
+        displayShowNormalScreen();
+
+        Serial.println("[DISPLAY] Normal mode activated");
+    }
 
     // ROUTE RECALCULATION
 
@@ -128,27 +147,42 @@ void loop()
     }
 
     // BUTTON HANDLING
-
     uint32_t now = millis();
 
-    if (now - lastPress >= DEBOUNCE_MS)
+    static bool buttonWasPressed = false;
+
+    bool buttonPressed = digitalRead(GPIO_NUM_32) == HIGH;
+
+    if (!buttonPressed)
     {
-        if (digitalRead(GPIO_NUM_32) == HIGH && !blocked)
-        {
-
-            blocked = true;
-
-            Serial.printf("[BUTTON] Node %u is now BLOCKED\n",
-                          mesh.getNodeId());
-
-            updateBlockage(mesh.getNodeId(), true);
-
-            lastPress = now;
-        }
+        buttonWasPressed = false;
     }
 
-    // MM-WAVE SENSOR
+    if (buttonPressed &&
+        !buttonWasPressed &&
+        now - lastPress >= DEBOUNCE_MS)
+    {
+        buttonWasPressed = true;
+        lastPress = now;
 
+        if (!isSystemActivated())
+        {
+            activateSystem();
+
+            Serial.println("[BUTTON] System activation requested");
+        }
+        else if (!blocked)
+        {
+            blocked = true;
+
+            Serial.printf(
+                "[BUTTON] Node %lu is now BLOCKED\n",
+                (unsigned long)mesh.getNodeId()
+            );
+
+            updateBlockage(mesh.getNodeId(), true);
+        }
+    }
     waveSensor.update();
 
     if (waveSensor.hasValidSignal())

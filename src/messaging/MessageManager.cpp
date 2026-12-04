@@ -23,6 +23,9 @@ static bool sensorBPending = false;
 static bool sensorBInFlight = false;
 static uint32_t sensorBRevision = 0;
 
+static bool systemActivated = false;
+static bool activationDirty = false;
+
 // Blockage state
 struct BlockageRecord {
     uint32_t id;
@@ -44,7 +47,9 @@ static void sendSensorA() {
     const uint32_t revision = sensorARevision;
 
     JsonDocument doc;
-    doc["type"] = "SENSOR_A";
+    doc["type"] = "SENSOR_UPDATE";
+    doc["nodeId"] = mesh.getNodeId();
+    doc["sensorId"] = "A";
     doc["value"] = sensorAValue;
 
     String payload;
@@ -73,7 +78,9 @@ static void sendSensorB() {
     const uint32_t revision = sensorBRevision;
 
     JsonDocument doc;
-    doc["type"] = "SENSOR_B";
+    doc["type"] = "SENSOR_UPDATE";
+    doc["nodeId"] = mesh.getNodeId();
+    doc["sensorId"] = "B";
     doc["value"] = sensorBValue;
 
     String payload;
@@ -98,16 +105,20 @@ static void sendSensorB() {
 }
 
 // Broadcast complete blockage state
-static void broadcastBlockageState() {
+static void broadcastBlockageState()
+{
     JsonDocument doc;
 
     doc["type"] = "BLOCKAGE_STATE";
     doc["nodeId"] = mesh.getNodeId();
+    doc["systemActivated"] = systemActivated;
 
     JsonArray records = doc["records"].to<JsonArray>();
 
-    for (uint8_t i = 0; i < MAX_BLOCKAGE_RECORDS; i++) {
-        if (!blockageBuffer[i].used) {
+    for (uint8_t i = 0; i < MAX_BLOCKAGE_RECORDS; i++)
+    {
+        if (!blockageBuffer[i].used)
+        {
             continue;
         }
 
@@ -127,6 +138,21 @@ static void broadcastBlockageState() {
 
 // Process messaging
 void updateMessageManager() {
+    if (activationDirty)
+        {
+    JsonDocument doc;
+
+    doc["type"] = "SYSTEM_ACTIVATE";
+
+    String payload;
+    serializeJson(doc, payload);
+
+    mesh.sendBroadcast(payload);
+
+    activationDirty = false;
+
+    Serial.println("[SYSTEM] Activation broadcast sent");
+    }
     if (sensorAPending && !sensorAInFlight) {
         sendSensorA();
     }
@@ -141,6 +167,7 @@ void updateMessageManager() {
         now - lastBlockageBroadcast >= BLOCKAGE_BROADCAST_INTERVAL) {
         broadcastBlockageState();
     }
+    
 }
 
 // Update SENSOR_A
@@ -212,6 +239,14 @@ bool isNodeBlocked(uint32_t nodeId) {
 
 // Apply received blockage state without rebroadcasting it
 void handleBlockageMessage(JsonDocument &doc) {
+    if (doc["systemActivated"] | false)
+    {
+        if (!systemActivated)
+        {
+            systemActivated = true;
+            Serial.println("[SYSTEM] Activation received through BLOCKAGE_STATE");
+        }
+    }
     JsonArrayConst records = doc["records"].as<JsonArrayConst>();
 
     for (JsonObjectConst record : records) {
@@ -265,4 +300,34 @@ bool consumeBlockageChanged() {
 
     blockageChanged = false;
     return true;
+}
+
+void activateSystem()
+{
+    if (systemActivated)
+    {
+        return;
+    }
+
+    systemActivated = true;
+    blockageDirty = true;
+
+    Serial.println("[SYSTEM] Activated");
+}
+
+void handleSystemActivateMessage()
+{
+    if (systemActivated)
+    {
+        return;
+    }
+
+    systemActivated = true;
+
+    Serial.println("[SYSTEM] Activation received");
+}
+
+bool isSystemActivated()
+{
+    return systemActivated;
 }

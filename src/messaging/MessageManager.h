@@ -20,3 +20,7 @@ void handleBlockageMessage(JsonDocument &doc);
 
 bool isNodeBlocked(uint32_t nodeId);
 bool consumeBlockageChanged();
+
+void activateSystem();
+void handleSystemActivateMessage();
+bool isSystemActivated();

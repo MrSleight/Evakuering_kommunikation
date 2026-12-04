@@ -1,7 +1,7 @@
 #include "PeopleCounter.h"
 
 #include <Arduino.h>
-#include <Wire.h>
+//#include <Wire.h>
 #include <VL53L1X.h>
 
 namespace
@@ -57,7 +57,7 @@ void switchZone()
 
 void initPeopleCounter()
 {
-  Wire.begin(21, 22);
+  //Wire.begin(21, 22);
 
   sensor.setTimeout(500);
 

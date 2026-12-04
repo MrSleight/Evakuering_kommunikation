@@ -1,117 +1,132 @@
+
 #include <Arduino.h>
 #include <U8g2lib.h>
 #include <stdio.h>
+#include <stdint.h>
 
 #include "DisplayManager.h"
 
-// OLED-displayens I2C-pinnar
 namespace
 {
-
     constexpr uint8_t OLED_SCL = 22;
     constexpr uint8_t OLED_SDA = 21;
 
-    // SH1107G Seeed OLED 128x128
-    // Clock = GPIO22
-    // Data  = GPIO21
     U8G2_SH1107_SEEED_128X128_1_HW_I2C oled(
         U8G2_R0,
         U8X8_PIN_NONE,
         OLED_SCL,
-        OLED_SDA);
+        OLED_SDA
+    );
 
-    // Sparar aktuell information
     bool currentDirectionRight = false;
-    uint8_t currentNodeNumber = 1;
+    uint32_t currentNodeId = 0;
+    bool normalScreenActive = false;
 
-    // Ritar hela skärmens innehåll
     void updateScreen()
     {
-
         oled.firstPage();
 
         do
         {
-
-            // Visa nodnummer uppe till höger
-            char nodeText[12];
+            char nodeText[16];
 
             snprintf(
                 nodeText,
                 sizeof(nodeText),
-                "NOD: %u",
-                static_cast<unsigned>(currentNodeNumber));
+                "ID: %lu",
+                (unsigned long)currentNodeId
+            );
 
-            oled.setFont(u8g2_font_6x12_tf);
-            oled.drawStr(78, 12, nodeText);
+            oled.setFont(u8g2_font_5x8_tf);
+            oled.drawStr(0, 10, nodeText);
 
-            // Visa rubriken
             oled.setFont(u8g2_font_ncenB14_tr);
             oled.drawStr(23, 42, "UTGANG:");
 
-            // Rita den horisontella delen av pilen
             oled.drawHLine(28, 78, 72);
 
-            // Rita pilspetsen
-            if (currentDirectionRight == true)
+            if (currentDirectionRight)
             {
-
-                // Högerpil
                 oled.drawLine(100, 78, 86, 65);
                 oled.drawLine(100, 78, 86, 91);
             }
             else
             {
-
-                // Vänsterpil
                 oled.drawLine(28, 78, 42, 65);
                 oled.drawLine(28, 78, 42, 91);
             }
 
         } while (oled.nextPage());
     }
+
+    void updateStartupScreen()
+    {
+        char nodeText[16];
+
+        snprintf(
+            nodeText,
+            sizeof(nodeText),
+            "%lu",
+            (unsigned long)currentNodeId
+        );
+
+        oled.firstPage();
+
+        do
+        {
+            oled.setFont(u8g2_font_6x12_tf);
+            oled.drawStr(32, 45, "NODKNAPP");
+
+            int textWidth = oled.getStrWidth(nodeText);
+            int x = (128 - textWidth) / 2;
+
+            oled.drawStr(x, 70, nodeText);
+
+        } while (oled.nextPage());
+    }
 }
 
-// Intilize display
 void displayInitialize()
 {
-    beginDisplay();
-
-    displaySetDirection(false);
-    displaySetNodeNumber(3);
+    oled.begin();
 }
 
-// STARTA DISPLAYEN
 void beginDisplay()
 {
-
     oled.begin();
+    updateStartupScreen();
+}
 
-    // Rita första skärmbilden
+void displayShowNodeId(uint32_t nodeId)
+{
+    currentNodeId = nodeId;
+    normalScreenActive = false;
+
+    updateStartupScreen();
+}
+
+void displayShowNormalScreen()
+{
+    normalScreenActive = true;
     updateScreen();
 }
 
-// ÄNDRA RIKTNING
 void displaySetDirection(bool directionRight)
 {
-
     currentDirectionRight = directionRight;
 
-    updateScreen();
+    if (normalScreenActive)
+    {
+        updateScreen();
+    }
 }
 
-// ÄNDRA NODNUMMER
-void displaySetNodeNumber(uint8_t nodeNumber)
+void displaySetNodeNumber(uint32_t nodeId)
 {
+    currentNodeId = nodeId;
 
-    // Godkänn bara nummer 1, 2 eller 3
-    if (nodeNumber < 1 || nodeNumber > 3)
+    if (normalScreenActive)
     {
-
-        return;
+        updateScreen();
     }
-
-    currentNodeNumber = nodeNumber;
-
-    updateScreen();
 }

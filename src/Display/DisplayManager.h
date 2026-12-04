@@ -17,7 +17,9 @@ void beginDisplay();
 // true = höger
 void displaySetDirection(bool directionRight);
 
-// Visar nodnummer 1, 2 eller 3
-void displaySetNodeNumber(uint8_t nodeNumber);
+void displaySetNodeNumber(uint32_t nodeId);
 
+void displayShowNodeId(uint32_t nodeId);
+
+void displayShowNormalScreen();
 #endif
