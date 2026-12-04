@@ -6,17 +6,13 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 
-// --------------------------------------------------
 // Configuration
-// --------------------------------------------------
 
 static constexpr uint8_t MAX_BLOCKAGE_RECORDS = 30;
 static constexpr uint32_t BLOCKAGE_BROADCAST_INTERVAL = 10000;
 static constexpr uint32_t DISCONNECTION_TIMEOUT = 10000;
 
-// --------------------------------------------------
 // Sensor state
-// --------------------------------------------------
 
 static bool sensorAValue = false;
 static bool sensorAInitialized = false;
@@ -30,16 +26,12 @@ static bool sensorBPending = false;
 static bool sensorBInFlight = false;
 static uint32_t sensorBRevision = 0;
 
-// --------------------------------------------------
 // System state
-// --------------------------------------------------
 
 static bool systemActivated = false;
 static bool activationDirty = false;
 
-// --------------------------------------------------
 // Blockage state
-// --------------------------------------------------
 
 struct BlockageRecord {
     uint32_t id;
@@ -62,9 +54,7 @@ static bool blockageDirty = false;
 
 static uint32_t lastBlockageBroadcast = 0;
 
-// --------------------------------------------------
 // Blockage record helpers
-// --------------------------------------------------
 
 static BlockageRecord* findBlockageRecord(uint32_t id)
 {
@@ -103,18 +93,14 @@ static BlockageRecord* getOrCreateBlockageRecord(uint32_t id)
     return nullptr;
 }
 
-// --------------------------------------------------
 // Initialise
-// --------------------------------------------------
 
 void beginMessageManager()
 {
     Serial.println("[MESSAGING] Ready");
 }
 
-// --------------------------------------------------
 // Send SENSOR_A
-// --------------------------------------------------
 
 static void sendSensorA()
 {
@@ -149,9 +135,7 @@ static void sendSensorA()
     }
 }
 
-// --------------------------------------------------
 // Send SENSOR_B
-// --------------------------------------------------
 
 static void sendSensorB()
 {
@@ -186,9 +170,7 @@ static void sendSensorB()
     }
 }
 
-// --------------------------------------------------
 // Broadcast complete blockage state
-// --------------------------------------------------
 
 static void broadcastBlockageState()
 {
@@ -231,9 +213,7 @@ static void broadcastBlockageState()
     Serial.println("[BLOCKAGE] State broadcast");
 }
 
-// --------------------------------------------------
 // Update SENSOR_A
-// --------------------------------------------------
 
 void updateSensorA(bool value)
 {
@@ -247,9 +227,7 @@ void updateSensorA(bool value)
     }
 }
 
-// --------------------------------------------------
 // Update SENSOR_B
-// --------------------------------------------------
 
 void updateSensorB(int value)
 {
@@ -263,9 +241,7 @@ void updateSensorB(int value)
     }
 }
 
-// --------------------------------------------------
 // Update manual blockage
-// --------------------------------------------------
 
 void updateBlockage(uint32_t id, bool blocked)
 {
@@ -291,9 +267,7 @@ void updateBlockage(uint32_t id, bool blocked)
     );
 }
 
-// --------------------------------------------------
 // Update node connection
-// --------------------------------------------------
 
 void updateNodeConnection(uint32_t nodeId, bool connected)
 {
@@ -339,9 +313,7 @@ void updateNodeConnection(uint32_t nodeId, bool connected)
     }
 }
 
-// --------------------------------------------------
 // Check whether node is blocked
-// --------------------------------------------------
 
 bool isNodeBlocked(uint32_t nodeId)
 {
@@ -355,9 +327,7 @@ bool isNodeBlocked(uint32_t nodeId)
            (record->disconnectedKnown && record->disconnected);
 }
 
-// --------------------------------------------------
 // Handle received blockage state
-// --------------------------------------------------
 
 void handleBlockageMessage(JsonDocument &doc)
 {
@@ -435,9 +405,7 @@ void handleBlockageMessage(JsonDocument &doc)
     }
 }
 
-// --------------------------------------------------
 // Process messaging
-// --------------------------------------------------
 
 void updateMessageManager()
 {
@@ -507,9 +475,7 @@ void updateMessageManager()
     }
 }
 
-// --------------------------------------------------
 // Consume blockage change
-// --------------------------------------------------
 
 bool consumeBlockageChanged()
 {
@@ -521,9 +487,7 @@ bool consumeBlockageChanged()
     return true;
 }
 
-// --------------------------------------------------
 // System activation
-// --------------------------------------------------
 
 void activateSystem()
 {
