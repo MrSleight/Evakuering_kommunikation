@@ -18,6 +18,77 @@ bool blocked = false;
 
 MmWaveSensor waveSensor(Serial2);
 
+static constexpr uint8_t MAX_TRACKED_MESH_NODES = 30;
+
+static uint32_t trackedNodeIds[MAX_TRACKED_MESH_NODES] = {};
+static bool trackedNodeUsed[MAX_TRACKED_MESH_NODES] = {};
+static bool trackedNodeConnected[MAX_TRACKED_MESH_NODES] = {};
+
+void monitorMeshConnections()
+{
+    bool seen[MAX_TRACKED_MESH_NODES] = {};
+    auto connectedNodes = mesh.getNodeList();
+
+    for (uint32_t nodeId : connectedNodes) {
+        if (nodeId == mesh.getNodeId()) {
+            continue;
+        }
+
+        int slot = -1;
+
+        // Find an already tracked node.
+        for (uint8_t i = 0; i < MAX_TRACKED_MESH_NODES; i++) {
+            if (trackedNodeUsed[i] && trackedNodeIds[i] == nodeId) {
+                slot = i;
+                break;
+            }
+        }
+
+        // Register a newly discovered node.
+        if (slot == -1) {
+            for (uint8_t i = 0; i < MAX_TRACKED_MESH_NODES; i++) {
+                if (!trackedNodeUsed[i]) {
+                    slot = i;
+                    trackedNodeUsed[i] = true;
+                    trackedNodeIds[i] = nodeId;
+                    trackedNodeConnected[i] = false;
+                    break;
+                }
+            }
+
+            if (slot == -1) {
+                Serial.println("[MESH] Tracking buffer full");
+                continue;
+            }
+        }
+
+        seen[slot] = true;
+
+        // Report a connection or reconnection.
+        if (!trackedNodeConnected[slot]) {
+            trackedNodeConnected[slot] = true;
+            updateNodeConnection(nodeId, true);
+            Serial.printf("[MESH] Node %lu connected\n",
+                          (unsigned long)nodeId);
+        }
+    }
+
+    // Detect nodes that disappeared from the mesh.
+    for (uint8_t i = 0; i < MAX_TRACKED_MESH_NODES; i++) {
+        if (!trackedNodeUsed[i]) {
+            continue;
+        }
+
+        if (trackedNodeConnected[i] && !seen[i]) {
+            trackedNodeConnected[i] = false;
+            updateNodeConnection(trackedNodeIds[i], false);
+
+            Serial.printf("[MESH] Node %lu disconnected\n",
+                          (unsigned long)trackedNodeIds[i]);
+        }
+    }
+}
+
 // MESSAGE CALLBACK
 
 void receivedCallback(uint32_t from, String &msg)
@@ -44,11 +115,28 @@ void receivedCallback(uint32_t from, String &msg)
     }
 }
 
+
+
+void droppedConnectionCallback(uint32_t nodeId)
+{
+    Serial.printf(
+        "[MESH] Node disconnected: %lu\n",
+        (unsigned long)nodeId
+    );
+
+    updateNodeConnection(nodeId, false);
+}
+
 // CONNECTION CALLBACKS
 
 void newConnectionCallback(uint32_t nodeId)
 {
-    Serial.printf("[NODE CONNECTED] %u\n", nodeId);
+    Serial.printf(
+        "[MESH] Node connected: %lu\n",
+        (unsigned long)nodeId
+    );
+
+    updateNodeConnection(nodeId, true);
 }
 
 void changedConnectionCallback()
@@ -98,6 +186,7 @@ void setup()
     
 
     Serial.printf("[MESH READY] Node ID: %u\n", mesh.getNodeId());
+    mesh.onDroppedConnection(&droppedConnectionCallback);
 }
 
 // MAIN LOOP
@@ -105,6 +194,7 @@ void setup()
 void loop()
 {
     updateMesh();
+    monitorMeshConnections();
     updatePeopleCounter();
     updateSensorB(getPeopleCount());
 

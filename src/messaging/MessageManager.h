@@ -24,3 +24,5 @@ bool consumeBlockageChanged();
 void activateSystem();
 void handleSystemActivateMessage();
 bool isSystemActivated();
+
+void updateNodeConnection(uint32_t nodeId, bool connected);
