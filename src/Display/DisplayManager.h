@@ -22,4 +22,9 @@ void displaySetNodeNumber(uint32_t nodeId);
 void displayShowNodeId(uint32_t nodeId);
 
 void displayShowNormalScreen();
+
+void displayShowBlocked();
+
+void displaySetBlocked(bool blocked);
+
 #endif

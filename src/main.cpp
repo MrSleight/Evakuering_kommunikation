@@ -270,6 +270,8 @@ void loop()
             );
 
             updateBlockage(mesh.getNodeId(), true);
+            displaySetBlocked(isNodeBlocked(mesh.getNodeId()));
+
         }
     }
     waveSensor.update();

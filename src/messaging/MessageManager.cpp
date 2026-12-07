@@ -174,6 +174,7 @@ static void sendSensorB()
 
 static void broadcastBlockageState()
 {
+        
     JsonDocument doc;
 
     doc["type"] = "BLOCKAGE_STATE";

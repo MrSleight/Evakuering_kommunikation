@@ -19,9 +19,9 @@ std::vector<std::vector<int>> dijkstraMap = {
     {1, 3, 0}
 };
 
-uint32_t this_node = 4294827913;
-uint32_t exitRight = 4294836393;
-uint32_t exitLeft  = 4294868513;
+uint32_t this_node = 4294827913;  //blå
+uint32_t exitRight = 4294836393;  //gul
+uint32_t exitLeft  = 4294868513;  //vit
 
 static int findNodeIndex(
     const std::vector<uint32_t>& nodeIds,
@@ -149,6 +149,7 @@ RoutingResult calculateRoute(uint32_t from) {
     for (uint32_t id : nodeIds) {
         blockedNodes.push_back(isNodeBlocked(id));
     }
+    displaySetBlocked(isNodeBlocked(from));
 
     Serial.println("[ROUTING] Blockage status:");
 

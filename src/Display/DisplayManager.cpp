@@ -6,6 +6,8 @@
 
 #include "DisplayManager.h"
 
+bool manuallyBlocked = false;
+
 namespace
 {
     constexpr uint8_t OLED_SCL = 22;
@@ -74,8 +76,8 @@ namespace
 
         do
         {
-            oled.setFont(u8g2_font_6x12_tf);
-            oled.drawStr(32, 45, "NODKNAPP");
+            oled.setFont(u8g2_font_ncenB14_tr);
+            oled.drawStr(0, 45, "NODKNAPP");
 
             int textWidth = oled.getStrWidth(nodeText);
             int x = (128 - textWidth) / 2;
@@ -108,15 +110,17 @@ void displayShowNodeId(uint32_t nodeId)
 void displayShowNormalScreen()
 {
     normalScreenActive = true;
-    updateScreen();
+
+    if (!manuallyBlocked) {
+        updateScreen();
+    }
 }
 
 void displaySetDirection(bool directionRight)
 {
     currentDirectionRight = directionRight;
 
-    if (normalScreenActive)
-    {
+    if (normalScreenActive && !manuallyBlocked) {
         updateScreen();
     }
 }
@@ -125,8 +129,29 @@ void displaySetNodeNumber(uint32_t nodeId)
 {
     currentNodeId = nodeId;
 
-    if (normalScreenActive)
-    {
+    if (normalScreenActive && !manuallyBlocked) {
+        updateScreen();
+    }
+}
+
+void displayShowBlocked()
+{
+    manuallyBlocked = true;
+
+    oled.firstPage();
+    do {
+        oled.setFont(u8g2_font_ncenB14_tr);
+        oled.drawStr(0, 72, "BLOCKERAD");
+    } while (oled.nextPage());
+}
+
+void displaySetBlocked(bool blocked)
+{
+    manuallyBlocked = blocked;
+
+    if (manuallyBlocked) {
+        displayShowBlocked();
+    } else if (normalScreenActive) {
         updateScreen();
     }
 }
