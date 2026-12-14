@@ -7,20 +7,21 @@
 #include "DijkstraManager.h"
 
 const std::vector<uint32_t> nodeIds = {
+    4294827913,
     4294836393,
-    4294868513,
-    4294827913
+    4294868513
     // 1231725625,
 };
 
 std::vector<std::vector<int>> dijkstraMap = {
-    {0, 2, 1},
-    {2, 0, 3},
-    {1, 3, 0}
+    //this right left
+    {0, 1, 3}, // this
+    {1, 0, 2}, // right
+    {3, 2, 0}  // left
 };
 
-uint32_t this_node = 4294827913;  //blå
-uint32_t exitRight = 4294836393;  //gul
+uint32_t this_node = 4294827913;  //gul
+uint32_t exitRight = 4294836393;  //blå
 uint32_t exitLeft  = 4294868513;  //vit
 
 static int findNodeIndex(
@@ -149,6 +150,7 @@ RoutingResult calculateRoute(uint32_t from) {
     for (uint32_t id : nodeIds) {
         blockedNodes.push_back(isNodeBlocked(id));
     }
+
     displaySetBlocked(isNodeBlocked(from));
 
     Serial.println("[ROUTING] Blockage status:");
@@ -159,6 +161,18 @@ RoutingResult calculateRoute(uint32_t from) {
             nodeIds[i],
             blockedNodes[i] ? "BLOCKED" : "AVAILABLE"
         );
+    }
+
+    // Check whether both exits are blocked.
+    bool bothExitsBlocked =
+        isNodeBlocked(exitRight) &&
+        isNodeBlocked(exitLeft);
+
+    displaySetNoExit(bothExitsBlocked);
+
+    if (bothExitsBlocked) {
+        Serial.println("[ROUTING] BOTH EXITS BLOCKED");
+        return RoutingResult{};
     }
 
     RoutingResult result = dijkstra(

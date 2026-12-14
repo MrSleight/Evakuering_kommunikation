@@ -27,4 +27,6 @@ void displayShowBlocked();
 
 void displaySetBlocked(bool blocked);
 
+void displaySetNoExit(bool noExit);
+
 #endif

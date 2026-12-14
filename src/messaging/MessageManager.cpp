@@ -36,10 +36,10 @@ static bool activationDirty = false;
 struct BlockageRecord {
     uint32_t id;
 
-    bool blocked;             // Manual blockage
+    bool blocked;             
 
-    bool disconnected;        // Temporary disconnection blockage
-    bool disconnectedKnown;  // Whether connection state is known
+    bool disconnected;        
+    bool disconnectedKnown;  
 
     bool disconnectPending;
     uint32_t disconnectStarted;
